@@ -8,6 +8,7 @@
 mod call_graph;
 mod captured_variables;
 mod classes;
+mod exports;
 mod functions;
 mod global_variables;
 mod is_test_module;

@@ -12,6 +12,7 @@ pub mod captured_variable;
 pub mod class;
 pub mod collect;
 pub mod context;
+pub mod exports;
 pub mod function;
 pub mod global_variable;
 pub mod is_test_module;
@@ -67,6 +68,7 @@ use crate::report::pysa::collect::CollectNoDuplicateKeys;
 use crate::report::pysa::context::ModuleAnswersContext;
 use crate::report::pysa::context::ModuleContext;
 use crate::report::pysa::context::PysaResolver;
+use crate::report::pysa::exports::export_module_exports;
 use crate::report::pysa::function::FunctionBaseDefinition;
 use crate::report::pysa::function::FunctionDefinition;
 use crate::report::pysa::function::FunctionId;
@@ -223,6 +225,8 @@ pub struct PysaReporter {
     pub call_graphs_directory: PathBuf,
     pub format: PysaFormat,
     pub exported_expressions: ExportedExpressions,
+    /// Where each module's exports are written, if they are (`--report-pysa-exports`).
+    pub exports_directory: Option<PathBuf>,
 }
 
 impl PysaReporter {
@@ -232,6 +236,7 @@ impl PysaReporter {
         handles: &[Handle],
         format: PysaFormat,
         exported_expressions: ExportedExpressions,
+        exports: bool,
     ) -> anyhow::Result<Box<Self>> {
         tracing::debug!("Writing pysa results to `{}`", pysa_directory.display());
 
@@ -242,6 +247,17 @@ impl PysaReporter {
         pyrefly_util::fs_anyhow::create_dir_all(&definitions_directory)?;
         pyrefly_util::fs_anyhow::create_dir_all(&type_of_expressions_directory)?;
         pyrefly_util::fs_anyhow::create_dir_all(&call_graphs_directory)?;
+        let exports_directory = if exports {
+            anyhow::ensure!(
+                matches!(format, PysaFormat::Json),
+                "exports are written only in the json format of the pysa report"
+            );
+            let directory = pysa_directory.join("exports");
+            pyrefly_util::fs_anyhow::create_dir_all(&directory)?;
+            Some(directory)
+        } else {
+            None
+        };
 
         let module_ids = ModuleIds::new(handles);
 
@@ -253,6 +269,7 @@ impl PysaReporter {
             call_graphs_directory,
             format,
             exported_expressions,
+            exports_directory,
         }))
     }
 
@@ -336,6 +353,19 @@ impl PysaReporter {
                     .expect("Failed to write call_graphs file"),
                 PysaFormat::Capnp => capnp_writer::write_call_graphs(writer, &module_call_graphs)
                     .expect("Failed to write call_graphs file"),
+            }
+
+            if let Some(exports_directory) = &self.exports_directory {
+                let module_exports = export_module_exports(
+                    &context,
+                    absolutize_source_path(context.answers_context.module_info.path().details()),
+                );
+                let writer = BufWriter::new(
+                    File::create(exports_directory.join(info_filename))
+                        .expect("Failed to create exports file"),
+                );
+                serde_json::to_writer(writer, &module_exports)
+                    .expect("Failed to write exports file");
             }
         }
     }

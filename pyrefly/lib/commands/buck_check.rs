@@ -198,6 +198,7 @@ fn compute_errors(
             &modules_to_check,
             options.report_pysa_format,
             ExportedExpressions::PysaNeeds,
+            false,
         )?;
         transaction.as_mut().set_pysa_reporter(Some(reporter));
     }

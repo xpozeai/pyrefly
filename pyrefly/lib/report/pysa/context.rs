@@ -24,6 +24,8 @@ use ruff_python_ast::ModModule;
 use ruff_python_ast::name::Name;
 use ruff_text_size::TextRange;
 use ruff_text_size::TextSize;
+use starlark_map::small_map::SmallMap;
+use starlark_map::small_set::SmallSet;
 use vec1::Vec1;
 
 use crate::alt::answers::Answers;
@@ -31,6 +33,7 @@ use crate::alt::answers_solver::AnswersSolver;
 use crate::alt::types::decorated_function::UndecoratedFunction;
 use crate::binding::binding::KeyDecoratedFunction;
 use crate::binding::bindings::Bindings;
+use crate::export::exports::ExportLocation;
 use crate::report::pysa::PysaSolutions;
 use crate::report::pysa::module::ModuleId;
 use crate::report::pysa::module::ModuleIds;
@@ -177,6 +180,16 @@ impl<'a> PysaResolver<'a> {
             .find_definition_for_attribute(&self.current_handle, base_range, name, preference)
             .map(Vec1::into_vec)
             .unwrap_or_default()
+    }
+
+    /// The names the current module exports, as its importers see them.
+    pub fn exports(&self) -> Arc<SmallMap<Name, ExportLocation>> {
+        self.transaction.get_exports(&self.current_handle)
+    }
+
+    /// The names a star import of the current module binds.
+    pub fn wildcard(&self) -> Arc<SmallSet<Name>> {
+        self.transaction.get_wildcard_exports(&self.current_handle)
     }
 
     pub fn current_module_solutions(&self) -> &PysaSolutions {

@@ -361,6 +361,12 @@ struct OutputArgs {
     /// lambda's body have no type trace.
     #[arg(long, requires = "report_pysa")]
     report_pysa_all_expression_types: bool,
+    /// In the pysa report, write what other modules can see of each module to `exports/`: the
+    /// type of each name it exports, the names a star import of it binds, and, for each class it
+    /// defines, the type of each field and its method resolution order. Requires
+    /// `--report-pysa-format json`.
+    #[arg(long, requires = "report_pysa")]
+    report_pysa_exports: bool,
     /// Report the cross-module demand tree (aggregated summary of LookupAnswer
     /// and LookupExport calls). Useful for analyzing laziness properties.
     #[arg(long, value_name = "OUTPUT_FILE")]
@@ -536,6 +542,7 @@ impl OutputArgs {
             report_pysa,
             report_pysa_format,
             report_pysa_all_expression_types,
+            report_pysa_exports,
             report_demand_tree,
             report_cinderx,
             cinderx_include_readable,
@@ -585,6 +592,7 @@ impl OutputArgs {
             || report_pysa.is_some()
             || !matches!(report_pysa_format, report::pysa::PysaFormat::Capnp)
             || *report_pysa_all_expression_types
+            || *report_pysa_exports
             || report_demand_tree.is_some()
             || report_cinderx.is_some()
             || *cinderx_include_readable
@@ -2174,6 +2182,7 @@ impl CheckArgs {
                 } else {
                     ExportedExpressions::PysaNeeds
                 },
+                self.output.report_pysa_exports,
             )?;
             transaction.set_pysa_reporter(Some(reporter));
         }
