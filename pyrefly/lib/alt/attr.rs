@@ -3683,7 +3683,7 @@ impl<'ctx, 'answer, Ans: LookupAnswer> AnswersSolver<'ctx, 'answer, Ans> {
         res: &mut Vec<AttrInfo>,
     ) {
         for base1 in &base.0 {
-            self.completions_inner1(base1, expected_attribute_name, res);
+            self.completions_inner1(base1, expected_attribute_name, include_object, res);
         }
         if !include_object {
             res.retain(|info| !info.is_from_object);
@@ -3733,6 +3733,7 @@ impl<'ctx, 'answer, Ans: LookupAnswer> AnswersSolver<'ctx, 'answer, Ans> {
         &self,
         base1: &AttributeBase1,
         expected_attribute_name: Option<&Name>,
+        include_object: bool,
         res: &mut Vec<AttrInfo>,
     ) {
         match base1 {
@@ -3774,7 +3775,16 @@ impl<'ctx, 'answer, Ans: LookupAnswer> AnswersSolver<'ctx, 'answer, Ans> {
                 self.completions_class_type(q.class_type(self.stdlib), expected_attribute_name, res)
             }
             AttributeBase1::ClassObject(class) => {
-                self.completions_class(class.class_object(), expected_attribute_name, res)
+                let cls = class.class_object();
+                self.completions_class(cls, expected_attribute_name, res);
+                if include_object && expected_attribute_name.is_some() {
+                    // A class is an instance of its metaclass, whose attributes come after those
+                    // the class inherits and before those of `object`.
+                    let metadata = self.get_metadata_for_class(cls);
+                    let metaclass = metadata.metaclass(self.stdlib).clone();
+                    self.completions_class_type(&metaclass, expected_attribute_name, res);
+                    res.sort_by_key(|info| info.is_from_object);
+                }
             }
             AttributeBase1::BoundMethod(bound_func) => {
                 self.completions_class_type(
@@ -3785,7 +3795,7 @@ impl<'ctx, 'answer, Ans: LookupAnswer> AnswersSolver<'ctx, 'answer, Ans> {
                 let mut func_bases = Vec::new();
                 self.as_attribute_base1(bound_func.clone().as_type(), &mut func_bases);
                 for base1 in func_bases {
-                    self.completions_inner1(&base1, expected_attribute_name, res);
+                    self.completions_inner1(&base1, expected_attribute_name, include_object, res);
                 }
             }
             AttributeBase1::TypeAny(_) | AttributeBase1::TypeNever => self.completions_class_type(
@@ -3797,7 +3807,7 @@ impl<'ctx, 'answer, Ans: LookupAnswer> AnswersSolver<'ctx, 'answer, Ans> {
                 self.completions_module(module, expected_attribute_name, res);
             }
             AttributeBase1::ProtocolSubset(protocol_base) => {
-                self.completions_inner1(protocol_base, expected_attribute_name, res)
+                self.completions_inner1(protocol_base, expected_attribute_name, include_object, res)
             }
             AttributeBase1::Any(_) => {}
             AttributeBase1::Never => {}
@@ -3815,7 +3825,7 @@ impl<'ctx, 'answer, Ans: LookupAnswer> AnswersSolver<'ctx, 'answer, Ans> {
             }
             AttributeBase1::Composite { bases, .. } => {
                 for b in bases {
-                    self.completions_inner1(b, expected_attribute_name, res);
+                    self.completions_inner1(b, expected_attribute_name, include_object, res);
                 }
             }
         }

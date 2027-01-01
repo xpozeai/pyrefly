@@ -5184,6 +5184,40 @@ object.__setattr__
 }
 
 #[test]
+fn attribute_of_metaclass_and_of_object() {
+    // A class's attribute is its own, else its metaclass's, else one of `object`.
+    let code = r#"
+class Meta(type):
+    label = 1
+    shared = 1
+class A(metaclass=Meta):
+    shared = 2
+A.label
+# ^
+A.shared
+# ^
+A.__name__
+# ^
+A().__class__
+#   ^
+A().label
+#   ^
+"#;
+    let report = get_batched_lsp_operations_report_allow_error(&[("main", code)], get_test_report);
+    let results: Vec<&str> = report
+        .split("Definition Result:")
+        .skip(1)
+        .map(|r| r.trim_start().lines().next().unwrap_or_default())
+        .collect();
+    assert_eq!(results.len(), 5, "{report}");
+    assert!(results[0].contains("label = 1"), "{report}");
+    assert!(results[1].contains("shared = 2"), "{report}");
+    assert!(results[2].contains("__name__: str"), "{report}");
+    assert!(results[3].contains("def __class__"), "{report}");
+    assert_eq!(results[4], "None", "{report}");
+}
+
+#[test]
 fn goto_def_inside_quoted_annotation() {
     // Each identifier inside a forward-reference string resolves like the unquoted form.
     let lib = "class Helper: ...\n";

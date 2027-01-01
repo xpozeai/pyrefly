@@ -704,7 +704,8 @@ impl Indexer<'_> {
     }
 
     /// Whether a module referenced from `handle` belongs to the project: it is under the project
-    /// root, and not in a site-packages directory there, such as a virtual environment's.
+    /// root, and not in a site-packages directory there, such as a virtual environment's. The
+    /// project itself may be on the site-package path, as an editable install.
     fn in_project(&self, module: &Module, handle: &Handle) -> bool {
         let path = module.path().as_path();
         path.starts_with(self.project_root)
@@ -712,7 +713,7 @@ impl Indexer<'_> {
                 .transaction
                 .get_config(handle)
                 .iter()
-                .flat_map(|config| config.site_package_path())
+                .flat_map(|config| config.site_package_path_excluding_editable())
                 .any(|root| path.starts_with(root))
     }
 
@@ -1053,7 +1054,10 @@ mod tests {
                 env.sys_info(),
             ));
         }
-        let env = env.with_site_package_paths(vec![site_packages, snapshots.join("site-packages")]);
+        // A project with a `src/` directory is installed in its environment as editable.
+        let env = env
+            .with_site_package_paths(vec![site_packages, snapshots.join("site-packages")])
+            .with_editable_paths(vec![input_dir.join("src")]);
         let state = State::new(env.config_finder(), TEST_THREAD_COUNT);
         let mut transaction = state.new_transaction(Require::Exports, None);
         let scip = ScipWriter::new(

@@ -2377,6 +2377,7 @@ impl<'a> Transaction<'a> {
             preference,
             ty.clone(),
             &Name::new_static("forward"),
+            false,
         )
         .ok()
     }
@@ -2417,6 +2418,7 @@ impl<'a> Transaction<'a> {
                         preference,
                         ty.clone(),
                         &dunder::INIT,
+                        false,
                     )
                     .map(Vec1::into_vec)
                     .unwrap_or_default();
@@ -2426,6 +2428,7 @@ impl<'a> Transaction<'a> {
                         preference,
                         ty,
                         &dunder::NEW,
+                        false,
                     )
                     .map(Vec1::into_vec)
                     .unwrap_or_default(),
@@ -2438,9 +2441,15 @@ impl<'a> Transaction<'a> {
                 {
                     return defs.into_vec();
                 }
-                self.find_attribute_definition_for_base_type(handle, preference, ty, &dunder::CALL)
-                    .map(Vec1::into_vec)
-                    .unwrap_or_default()
+                self.find_attribute_definition_for_base_type(
+                    handle,
+                    preference,
+                    ty,
+                    &dunder::CALL,
+                    false,
+                )
+                .map(Vec1::into_vec)
+                .unwrap_or_default()
             }
             _ => vec![],
         }
@@ -2478,17 +2487,19 @@ impl<'a> Transaction<'a> {
     /// Look up the definition of an attribute `name` on `base_type`.
     /// Returns `Err(DefinitionNotFound)` if the attribute doesn't exist
     /// on any branch of a union type. The returned `Vec1` is guaranteed
-    /// non-empty.
+    /// non-empty. Attributes of a class's metaclass and of `object` are only
+    /// found when `include_object=true`.
     pub(crate) fn find_attribute_definition_for_base_type(
         &self,
         handle: &Handle,
         preference: FindPreference,
         base_type: Type,
         name: &Name,
+        include_object: bool,
     ) -> Result<Vec1<FindDefinitionItemWithDocstring>, EmptyResponseReason> {
         let defs = self
             .ad_hoc_solve(handle, "attribute_definition", |solver| {
-                let completions = |ty| solver.completions(ty, Some(name), false, false);
+                let completions = |ty| solver.completions(ty, Some(name), false, include_object);
 
                 match base_type {
                     Type::Union(u) => u
@@ -2785,7 +2796,13 @@ impl<'a> Transaction<'a> {
         } = dunder;
         let dunder_str = dunder_name.to_string();
         let defs = self
-            .find_attribute_definition_for_base_type(handle, preference, base_type, &dunder_name)
+            .find_attribute_definition_for_base_type(
+                handle,
+                preference,
+                base_type,
+                &dunder_name,
+                false,
+            )
             .map_err(|_| EmptyResponseReason::DefinitionNotFound {
                 name: dunder_str.clone(),
                 context: DefinitionContext::Operator { dunder: dunder_str },
@@ -2881,6 +2898,7 @@ impl<'a> Transaction<'a> {
             preference,
             base_type.clone(),
             name,
+            true,
         ) {
             return Ok(defs);
         }

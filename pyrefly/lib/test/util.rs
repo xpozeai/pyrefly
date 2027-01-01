@@ -256,6 +256,7 @@ pub struct TestEnv {
     non_exhaustive_match_open_type_error: bool,
     recursion_depth_limit: Option<u32>,
     site_package_path: Vec<PathBuf>,
+    editable_path: Vec<PathBuf>,
     implicitly_defined_attribute_error: bool,
     inactive_code_error: bool,
     invalid_format_spec_error: bool,
@@ -339,6 +340,7 @@ impl TestEnv {
             non_exhaustive_match_open_type_error: false,
             recursion_depth_limit: None,
             site_package_path: Vec::new(),
+            editable_path: Vec::new(),
             implicitly_defined_attribute_error: false,
             inactive_code_error: false,
             invalid_format_spec_error: false,
@@ -414,6 +416,12 @@ impl TestEnv {
 
     pub fn with_site_package_paths(mut self, paths: Vec<PathBuf>) -> Self {
         self.site_package_path = paths;
+        self
+    }
+
+    /// Editable installs, which the interpreter reports on its site-package path too.
+    pub fn with_editable_paths(mut self, paths: Vec<PathBuf>) -> Self {
+        self.editable_path = paths;
         self
     }
 
@@ -897,6 +905,8 @@ impl TestEnv {
         config.python_environment.python_version = Some(self.version);
         config.python_environment.python_platform = Some(self.platform.clone());
         config.python_environment.site_package_path = Some(self.site_package_path.clone());
+        config.python_environment.interpreter_site_package_path = self.editable_path.clone();
+        config.python_environment.interpreter_editable_path = self.editable_path.clone();
         config.root.check_unannotated_defs = Some(self.check_unannotated_defs);
         config.root.infer_return_types = Some(self.infer_return_types);
         config.root.infer_with_first_use = Some(self.infer_with_first_use);

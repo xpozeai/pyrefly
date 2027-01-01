@@ -3365,15 +3365,15 @@ class Token:
 def foo(obj: Token, x: str):
   obj.__setattr__("token", x)
 "#,
-    &|_context: &ModuleContext| {
+    &|context: &ModuleContext| {
+        let call_targets = vec![
+            create_call_target("builtins.object.__setattr__", TargetType::Overrides)
+                .with_implicit_receiver(ImplicitReceiver::TrueWithObjectReceiver)
+                .with_receiver_class_for_test("test.Token", context),
+        ];
         vec![(
             "test.foo",
-            vec![(
-                "5:3-5:30",
-                ExpressionCallees::Call(CallCallees::new_unresolved(
-                    UnresolvedReason::UnresolvedMagicDunderAttr,
-                )),
-            )],
+            vec![("5:3-5:30", regular_call_callees(call_targets))],
         )]
     }
 );
@@ -4728,7 +4728,11 @@ def foo(x: Union[A, B]):
                                 .with_is_static_method(true),
                         ],
                         /* property_setters */ vec![],
-                        /* property_getters */ vec![],
+                        /* property_getters */
+                        vec![
+                            create_call_target("builtins.object.__class__", TargetType::Function)
+                                .with_implicit_receiver(ImplicitReceiver::TrueWithObjectReceiver),
+                        ],
                         /* higher_order_parameters */ vec![],
                         /* unresolved */ Unresolved::False,
                         /* is_attribute */ false,
@@ -4818,7 +4822,12 @@ def foo(x: A):
                                 .with_is_static_method(true),
                         ],
                         /* property_setters */ vec![],
-                        /* property_getters */ vec![],
+                        /* property_getters */
+                        vec![
+                            create_call_target("builtins.object.__class__", TargetType::Overrides)
+                                .with_implicit_receiver(ImplicitReceiver::TrueWithObjectReceiver)
+                                .with_receiver_class_for_test("test.A", context),
+                        ],
                         /* higher_order_parameters */ vec![],
                         /* unresolved */ Unresolved::False,
                         /* is_attribute */ false,
